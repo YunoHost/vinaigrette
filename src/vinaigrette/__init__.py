@@ -141,7 +141,13 @@ def main() -> None:
     debian_rel = cast("str", args.debian)
 
     config = get_config()
-    org = get_github().get_organization(config.projects.organization)
+
+    match config.projects.forge:
+        case "github":
+            org = get_github().get_organization(config.projects.organization)
+        case _:
+            raise RuntimeError(f"Unsupported forge {config.projects.forge}")
+
     projects = [args.project] if args.project else config.projects.projects
     projects = [Project(org.get_repo(project)) for project in projects]
 

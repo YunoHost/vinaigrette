@@ -3,6 +3,7 @@
 import logging
 import tomllib
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -11,6 +12,7 @@ base_config = ConfigDict(validate_default=True, extra="forbid")
 
 class ProjectsConfig(BaseModel):
     model_config = base_config
+    forge: Literal["github", "forgejo"]
     organization: str
     projects: list[str]
     external_projects: list[str]
