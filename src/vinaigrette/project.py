@@ -42,7 +42,7 @@ class Project:
         runs = {
             run.run_number: run
             for run in self.repo.get_workflow_runs(event="push", head_sha=commit.sha)
-            if run.head_branch == head and "build.yml" in run.path
+            if run.head_branch == head and Path(run.path).name == "build.yml"
         }
         return runs.get(max(runs, default=None))
 
