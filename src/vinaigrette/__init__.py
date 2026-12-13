@@ -37,20 +37,33 @@ def set_logging_level(level: int) -> None:
     logging.basicConfig(handlers=[handler], level=levels[level])
 
 
-def main() -> None:
-    env_token = os.environ.get("GITHUB_TOKEN", None)
-    parser = argparse.ArgumentParser()
+def set_base_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("-v", "--verbose", default=0, action="count", help="Verbosity, can be used multiple times")
-    help_ = "Github Token, or export GITHUB_TOKEN"
-    parser.add_argument("-g", "--github-token", required=env_token is None, default=env_token, help=help_)
+
+    parser.add_argument("-w", "--workdir", type=Path, required=True, help="Work directory (to extract the artifacts)")
+    parser.add_argument("-r", "--repository", type=Path, help="Path to the Debian repository")
+
+
+def get_github() -> github.Github:
+    github_token = os.environ.get("GITHUB_TOKEN")
+
+    if github_token is None:
+        logging.error("Please pass GITHUB_TOKEN environment variable!")
+        raise SystemExit(1)
+
+    gh = github.Github(auth=github.Auth.Token(github_token), per_page=100)
+    return gh
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    set_base_args(parser)
     parser.add_argument("-p", "--project", type=str, help="Project to handle, all if not specified")
     parser.add_argument("-t", "--tag", type=str, help="Git tag to use, for a single project")
     parser.add_argument("-u", "--unstable", action="store_true", help="Fetch builds for HEADs of dev branches")
-    parser.add_argument("-r", "--repository", type=Path, help="Path to the Debian repository")
     parser.add_argument("-b", "--branch", type=str, help="Debian branch (stable, testing, unstable)")
     parser.add_argument("-d", "--debian", type=str, required=True, help="Debian version (bookworm, trixie etc)")
     parser.add_argument("-y", "--yes", action="store_true", help="Reply yes to all questions")
-    parser.add_argument("-w", "--workdir", type=Path, required=True, help="Work directory (to extract the artifacts)")
     args = parser.parse_args()
     set_logging_level(args.verbose)
 
@@ -64,10 +77,8 @@ def main() -> None:
     branch = "unstable" if args.unstable else cast("str", args.branch)
     debian_rel = cast("str", args.debian)
 
-    gh = github.Github(auth=github.Auth.Token(args.github_token), per_page=100)
-
     config = get_config()
-    org = gh.get_organization(config.projects.organization)
+    org = get_github().get_organization(config.projects.organization)
     projects = [args.project] if args.project else config.projects.projects
     projects = [Project(org.get_repo(project)) for project in projects]
 
