@@ -107,12 +107,13 @@ class Project:
         headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {auth.token}"}
         response = requests.get(self.artifact.archive_download_url, headers=headers, timeout=30)
         response.raise_for_status()
-        zip_path = workdir / self.artifact.name
+        zip_path = workdir / Path(self.artifact.name).name
         zip_path.write_bytes(response.content)
         self.extract_dir = workdir / self.name
         logging.info(f"Extracting artifacts to {self.extract_dir}...")
         if self.extract_dir.exists():
             shutil.rmtree(self.extract_dir)
+        # TODO: check filenames and avoid zipbomb
         zipfile.ZipFile(zip_path, "r").extractall(self.extract_dir)
         zip_path.unlink()
 
