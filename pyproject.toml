@@ -16,6 +16,7 @@ dependencies = [
 
 [project.scripts]
 vinaigrette = "vinaigrette:main"
+vinaigrette-webhook = "vinaigrette:webhook"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]

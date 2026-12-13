@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 
 import argparse
+import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import cast
 
@@ -53,6 +55,67 @@ def get_github() -> github.Github:
 
     gh = github.Github(auth=github.Auth.Token(github_token), per_page=100)
     return gh
+
+
+def webhook() -> None:
+    parser = argparse.ArgumentParser("Run Vinaigrette from a Github Webhook call")
+    set_base_args(parser)
+    parser.add_argument("--webhook-file", type=Path, required=True, help="Path to the json file of the webhook request content")
+    args = parser.parse_args()
+    set_logging_level(args.verbose)
+
+    workdir = cast("Path", args.workdir).resolve()
+    repository = cast("Path | None", args.repository)
+    webhook_file = cast("Path", args.webhook_file).resolve()
+    del args
+
+    try:
+        webhook = json.load(webhook_file.open("r"))
+        org_name = cast("str", webhook["repository"]["owner"]["login"])
+        repo_name = cast("str", webhook["repository"]["name"])
+        head = cast("str", webhook["workflow_run"]["head_branch"])
+    except OSError as err:
+        logging.error(f"Error accessing webhook content file: {err}")
+        raise SystemExit(1) from None
+    except json.JSONDecodeError as err:
+        logging.error(f"Error reading webhook content file: {err}")
+        raise SystemExit(1) from None
+    except KeyError as err:
+        logging.error(f"Could not find info in webhook content file: {err}")
+        raise SystemExit(1) from None
+
+    config = get_config()
+    if org_name.lower() != config.projects.organization:
+        logging.error(f"Invalid webhook organization: {org_name}")
+        raise SystemExit(1) from None
+    if repo_name.lower() not in config.projects.projects:
+        logging.error(f"Invalid webhook repository: {repo_name}")
+        raise SystemExit(1) from None
+
+    org = get_github().get_organization(config.projects.organization)
+    project = Project(org.get_repo(repo_name))
+    logging.info(f"Received webhook for project {org_name}/{repo_name}, head {head}...")
+
+    for debian_rel, debian_descr in config.debians.items():
+        if re.match(debian_descr.version_re, head):
+            logging.info(f"Matched Debian {debian_rel} for tag {head}.")
+            branch = "testing"
+            project.find_repo_tag_last_run(config.debians[debian_rel].version_re, tag_name=head)
+            break
+
+        if head == debian_descr.unstable_branch:
+            logging.info(f"Matched Debian {debian_rel} unstable branch {head}.")
+            branch = "unstable"
+            project.find_repo_branch_last_run(config.debians[debian_rel].unstable_branch)
+            break
+    else:
+        logging.error(f"Could not match any Debian release from head {head}! Aborting.")
+        raise SystemExit(1)
+
+    project.find_repo_tag_artifact()
+    project.download_artifact(workdir)
+    if repository:
+        project.distribute_package(repository, branch=branch, debian_codename=debian_rel)
 
 
 def main() -> None:
