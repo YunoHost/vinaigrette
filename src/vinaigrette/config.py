@@ -13,6 +13,7 @@ base_config = ConfigDict(validate_default=True, extra="forbid")
 class ProjectsConfig(BaseModel):
     model_config = base_config
     forge: Literal["github", "forgejo"]
+    forge_opts: dict[str, str] = {}
     organization: str
     projects: list[str]
     external_projects: list[str]

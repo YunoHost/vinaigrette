@@ -12,6 +12,7 @@ dependencies = [
     "pydantic>=2.14.2",
     "pygithub",
     "colorlog",
+    "httpx2",
 ]
 
 [project.scripts]

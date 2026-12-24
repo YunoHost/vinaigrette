@@ -8,37 +8,33 @@ import zipfile
 from pathlib import Path
 from typing import cast
 
-import github.Artifact
-import github.Commit
-import github.Repository
-import github.Tag
-import github.WorkflowRun
 import packaging.version
-import requests
+
+from .forge.types import Artifact, Commit, ForgeRepository, Tag, WorkflowRun
 
 
 class Project:
-    def __init__(self, repo: github.Repository.Repository) -> None:
+    def __init__(self, repo: ForgeRepository) -> None:
         self.repo = repo
         self.name = self.repo.name
-        self.ci_run: github.WorkflowRun.WorkflowRun | None = None
-        self.tag: github.Tag.Tag | None = None
-        self.artifact: github.Artifact.Artifact | None = None
+        self.ci_run: WorkflowRun | None = None
+        self.tag: Tag | None = None
+        self.artifact: Artifact | None = None
         self.extract_dir: Path | None = None
 
     @staticmethod
     def _sanitize_tag(tag: str) -> str:
         return tag.replace("testing", "rc").replace("beta1.", "rc1")
 
-    def repo_find_last_tag(self, version_re: str) -> github.Tag.Tag | None:
+    def repo_find_last_tag(self, version_re: str) -> Tag | None:
         tags = {
             packaging.version.Version(self._sanitize_tag(match.group(1))): tag
-            for tag in self.repo.get_tags()
+            for tag in self.repo.tags()
             if (match := re.match(version_re, tag.name)) is not None
         }
         return tags.get(max(tags, default=None))
 
-    def repo_commit_last_run(self, commit: github.Commit.Commit, head: str) -> github.WorkflowRun.WorkflowRun | None:
+    def repo_commit_last_run(self, commit: Commit, head: str) -> WorkflowRun | None:
         runs = {
             run.run_number: run
             for run in self.repo.get_workflow_runs(event="push", head_sha=commit.sha)
@@ -62,7 +58,7 @@ class Project:
 
     def find_repo_branch_last_run(self, branch_name: str) -> None:
         logging.info(f"{self.name}: Searching for a CI run for branch {branch_name}...")
-        for it, commit in enumerate(self.repo.get_commits(sha=branch_name)):
+        for it, commit in enumerate(self.repo.commits(head=branch_name)):
             logging.debug(f"Searching for a CI run for commit {commit.sha}...")
             if (run := self.repo_commit_last_run(commit, branch_name)) is None:
                 msg = "Could not find a CI run!"
@@ -74,7 +70,7 @@ class Project:
             if it >= 2:
                 raise RuntimeError(f"{self.name}: Could not find a commit with a valid CI run!")
 
-    def ci_run_is_valid(self, run: github.WorkflowRun.WorkflowRun) -> str | None:
+    def ci_run_is_valid(self, run: WorkflowRun) -> str | None:
         run_state = cast("tuple[str, str | None]", (run.status, run.conclusion))
         msg = f"{self.name}: run '{run.name}' is {run.status} ({run.conclusion}), see {run.html_url}"
         logging.info(msg)
@@ -85,13 +81,13 @@ class Project:
         return None
 
     def find_repo_tag_artifact(self) -> None:
-        def artifact_filter(artifact: github.Artifact.Artifact) -> bool:
+        def artifact_filter(artifact: Artifact) -> bool:
             if artifact.expired:
                 logging.warning(f"{self.name}: artifact {artifact.name} has expired")
             return not artifact.expired
 
         assert self.ci_run is not None
-        artifacts = list(filter(artifact_filter, self.ci_run.get_artifacts()))
+        artifacts = list(filter(artifact_filter, self.repo.get_workflow_run_artifacts(self.ci_run)))
 
         if len(artifacts) != 1:
             msg = f"{self.name}: workflow run {self.ci_run.id} should have one artifact, has {len(artifacts)}!"
@@ -101,14 +97,9 @@ class Project:
 
     def download_artifact(self, workdir: Path) -> None:
         assert self.artifact is not None
-        auth = self.repo.requester.auth
-        assert auth is not None
         logging.info(f"{self.name}: Downloading artifact {self.artifact.name}...")
-        headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {auth.token}"}
-        response = requests.get(self.artifact.archive_download_url, headers=headers, timeout=30)
-        response.raise_for_status()
         zip_path = workdir / Path(self.artifact.name).name
-        zip_path.write_bytes(response.content)
+        self.repo.download_artifact(self.artifact, zip_path)
         self.extract_dir = workdir / self.name
         logging.info(f"Extracting artifacts to {self.extract_dir}...")
         if self.extract_dir.exists():

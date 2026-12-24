@@ -3,15 +3,14 @@
 import argparse
 import json
 import logging
-import os
 import re
 from pathlib import Path
 from typing import cast
 
 import colorlog
-import github
 
 from .config import get_config
+from .forge import get_forge
 from .project import Project
 
 
@@ -46,21 +45,12 @@ def set_base_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("-r", "--repository", type=Path, help="Path to the Debian repository")
 
 
-def get_github() -> github.Github:
-    github_token = os.environ.get("GITHUB_TOKEN")
-
-    if github_token is None:
-        logging.error("Please pass GITHUB_TOKEN environment variable!")
-        raise SystemExit(1)
-
-    gh = github.Github(auth=github.Auth.Token(github_token), per_page=100)
-    return gh
-
-
 def webhook() -> None:
     parser = argparse.ArgumentParser("Run Vinaigrette from a Github Webhook call")
     set_base_args(parser)
-    parser.add_argument("--webhook-file", type=Path, required=True, help="Path to the json file of the webhook request content")
+    parser.add_argument(
+        "--webhook-file", type=Path, required=True, help="Path to the json file of the webhook request content"
+    )
     args = parser.parse_args()
     set_logging_level(args.verbose)
 
@@ -92,7 +82,8 @@ def webhook() -> None:
         logging.error(f"Invalid webhook repository: {repo_name}")
         raise SystemExit(1) from None
 
-    org = get_github().get_organization(config.projects.organization)
+    forge = get_forge(config.projects.forge, config.projects.forge_opts)
+    org = forge.get_org(config.projects.organization)
     project = Project(org.get_repo(repo_name))
     logging.info(f"Received webhook for project {org_name}/{repo_name}, head {head}...")
 
@@ -141,12 +132,8 @@ def main() -> None:
     debian_rel = cast("str", args.debian)
 
     config = get_config()
-
-    match config.projects.forge:
-        case "github":
-            org = get_github().get_organization(config.projects.organization)
-        case _:
-            raise RuntimeError(f"Unsupported forge {config.projects.forge}")
+    forge = get_forge(config.projects.forge, config.projects.forge_opts)
+    org = forge.get_org(config.projects.organization)
 
     projects = [args.project] if args.project else config.projects.projects
     projects = [Project(org.get_repo(project)) for project in projects]
