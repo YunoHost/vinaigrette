@@ -30,12 +30,15 @@ def confirm(message: str, *, skip: bool = False) -> bool:
 
 
 def set_logging_level(level: int) -> None:
-    levels = [logging.INFO, logging.DEBUG]
+    levels = [logging.INFO, logging.DEBUG, logging.DEBUG]
+    httpx2_levels = [logging.WARNING, logging.INFO, logging.DEBUG]
     level = max(0, min(level, len(levels) - 1))
     logfmt = "%(log_color)s%(asctime)s %(levelname)-8s %(message)s"
     handler = logging.StreamHandler()
     handler.setFormatter(colorlog.ColoredFormatter(logfmt))
     logging.basicConfig(handlers=[handler], level=levels[level])
+    logging.getLogger("httpx2").setLevel(httpx2_levels[level])
+    logging.getLogger("httpcore2").setLevel(httpx2_levels[level])
 
 
 def set_base_args(parser: argparse.ArgumentParser) -> None:

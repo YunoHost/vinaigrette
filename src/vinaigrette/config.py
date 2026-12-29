@@ -15,9 +15,15 @@ class GithubConfig(BaseModel):
     type: Literal["github"]
 
 
+class ForgejoConfig(BaseModel):
+    model_config = base_config
+    type: Literal["forgejo"]
+    url: str
+
+
 class ProjectsConfig(BaseModel):
     model_config = base_config
-    forge: GithubConfig = Field(discriminator="type")
+    forge: GithubConfig | ForgejoConfig = Field(discriminator="type")
     organization: str
     projects: list[str]
     external_projects: list[str]
