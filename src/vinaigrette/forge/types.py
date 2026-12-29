@@ -53,6 +53,9 @@ class ForgeRepository(abc.ABC):
     def get_workflow_runs(self, event: str, head_sha: str | None = None) -> Iterable[WorkflowRun]: ...
 
     @abc.abstractmethod
+    def workflow_run_has_error(self, run: WorkflowRun) -> str | None: ...
+
+    @abc.abstractmethod
     def get_workflow_run_artifacts(self, run: WorkflowRun) -> Iterable[Artifact]: ...
 
     @abc.abstractmethod

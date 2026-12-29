@@ -88,6 +88,15 @@ class GithubRepository(types.ForgeRepository):
             )
 
     @override
+    def workflow_run_has_error(self, run: types.WorkflowRun) -> str | None:
+        run_state = cast("tuple[str, str | None]", (run.status, run.conclusion))
+        if run_state == ("in_progress", None):
+            return "is still running"
+        if run_state != ("completed", "success"):
+            return "was not successful"
+        return None
+
+    @override
     def get_workflow_run_artifacts(self, run: types.WorkflowRun) -> Iterable[types.Artifact]:
         gh_run = cast("github.WorkflowRun.WorkflowRun", run.forge_run)
         for artifact in gh_run.get_artifacts():

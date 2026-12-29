@@ -71,14 +71,9 @@ class Project:
                 raise RuntimeError(f"{self.name}: Could not find a commit with a valid CI run!")
 
     def ci_run_is_valid(self, run: WorkflowRun) -> str | None:
-        run_state = cast("tuple[str, str | None]", (run.status, run.conclusion))
         msg = f"{self.name}: run '{run.name}' is {run.status} ({run.conclusion}), see {run.html_url}"
         logging.info(msg)
-        if run_state == ("in_progress", None):
-            return f"{self.name}: workflow run {run.id} is still running!"
-        if run_state != ("completed", "success"):
-            return f"{self.name}: workflow run {run.id} was not successful!"
-        return None
+        return self.repo.workflow_run_has_error(run)
 
     def find_repo_tag_artifact(self) -> None:
         def artifact_filter(artifact: Artifact) -> bool:
