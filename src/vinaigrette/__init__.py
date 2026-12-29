@@ -82,7 +82,7 @@ def webhook() -> None:
         logging.error(f"Invalid webhook repository: {repo_name}")
         raise SystemExit(1) from None
 
-    forge = get_forge(config.projects.forge, config.projects.forge_opts)
+    forge = get_forge(config.projects.forge)
     org = forge.get_org(config.projects.organization)
     project = Project(org.get_repo(repo_name))
     logging.info(f"Received webhook for project {org_name}/{repo_name}, head {head}...")
@@ -132,7 +132,7 @@ def main() -> None:
     debian_rel = cast("str", args.debian)
 
     config = get_config()
-    forge = get_forge(config.projects.forge, config.projects.forge_opts)
+    forge = get_forge(config.projects.forge)
     org = forge.get_org(config.projects.organization)
 
     projects = [args.project] if args.project else config.projects.projects

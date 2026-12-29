@@ -5,15 +5,19 @@ import tomllib
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 base_config = ConfigDict(validate_default=True, extra="forbid")
 
 
+class GithubConfig(BaseModel):
+    model_config = base_config
+    type: Literal["github"]
+
+
 class ProjectsConfig(BaseModel):
     model_config = base_config
-    forge: Literal["github", "forgejo"]
-    forge_opts: dict[str, str] = {}
+    forge: GithubConfig = Field(discriminator="type")
     organization: str
     projects: list[str]
     external_projects: list[str]

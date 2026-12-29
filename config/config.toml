@@ -1,7 +1,7 @@
+[projects.forge]
+type = "github"
+
 [projects]
-
-forge = "github"
-
 organization = "yunohost"
 
 projects = [
