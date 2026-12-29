@@ -1,5 +1,6 @@
 [projects.forge]
-type = "github"
+type = "forgejo"
+url = "https://git.yunohost.org"
 
 [projects]
 organization = "yunohost"
